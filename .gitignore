@@ -1,0 +1,14 @@
+# Environment and secrets
+.env
+*.key
+*.pem
+*.crt
+
+# Docker runtime data and volumes
+data/
+logs/
+*.log
+
+# Lab artifacts
+docs/screenshots/*.png
+!docs/screenshots/.gitkeep
