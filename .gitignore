@@ -1,0 +1,10 @@
+# Certificates and private keys
+certs/
+
+# Extracted defaults (regenerated from image in Group 3)
+# (keep wazuh_manager.conf tracked - it is our config)
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*~
