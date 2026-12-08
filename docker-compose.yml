@@ -40,6 +40,7 @@ services:
       - ./certs/wazuh.manager.pem:/etc/ssl/filebeat.pem
       - ./certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key
       - ./config/wazuh_manager/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf
+      - ./config/wazuh_manager/local_rules.xml:/var/ossec/etc/rules/local_rules.xml
       - suricata-logs:/var/log/suricata:ro
 
   wazuh.indexer:
@@ -100,9 +101,11 @@ services:
       - NET_ADMIN
       - SYS_NICE
       - NET_RAW
-    command: -i br-lab -k none
+    # -s adds our lab rules on top of the built-in Emerging Threats rules
+    command: -i br-lab -k none -s /lab-rules/local.rules
     volumes:
       - suricata-logs:/var/log/suricata
+      - ./config/suricata/local.rules:/lab-rules/local.rules:ro
     restart: unless-stopped
 
   victim:
@@ -129,6 +132,10 @@ networks:
   lab-net:
     name: br-lab
     driver: bridge
+    # "name" above is only Docker's label. This sets the real network interface
+    # name, which Suricata needs to find it (-i br-lab).
+    driver_opts:
+      com.docker.network.bridge.name: br-lab
     ipam:
       config:
         - subnet: 172.30.0.0/24
