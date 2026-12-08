@@ -7,10 +7,18 @@ discovery.seed_hosts:
   - "wazuh.indexer"
 node.max_local_storage_nodes: "3"
 
+# Make the indexer tell clients it is version 7.10.2 instead of 2.19.6.
+# Why: the manager ships alerts using Filebeat 7.10. When Filebeat sees "2.19.6",
+# it thinks it is talking to a very old Elasticsearch and adds a "_type" field
+# to every request. The indexer rejects that field, so no alert ever gets saved
+# (error: 400 "unknown parameter [_type]"). Do not remove this line.
+compatibility.override_main_response_version: true
+
 path.data: /var/lib/wazuh-indexer
 path.logs: /var/log/wazuh-indexer
 
-# CRITICAL: all cert paths under /config/certs/, not /certs/
+# Certificates must live in .../config/certs/, not .../certs/.
+# Indexer 4.14.8 only looks there; the wrong folder fails with "PKIX path building failed".
 plugins.security.ssl.http.pemcert_filepath: /usr/share/wazuh-indexer/config/certs/wazuh.indexer.pem
 plugins.security.ssl.http.pemkey_filepath: /usr/share/wazuh-indexer/config/certs/wazuh.indexer-key.pem
 plugins.security.ssl.http.pemtrustedcas_filepath: /usr/share/wazuh-indexer/config/certs/root-ca.pem
@@ -34,6 +42,7 @@ plugins.security.audit.type: internal_opensearch
 plugins.security.allow_default_init_securityindex: true
 plugins.security.allow_unsafe_democertificates: false
 
-# Docker-safe settings
+# Inside Docker the indexer cannot lock memory or install its system-call filter,
+# so both checks are turned off to let it start.
 bootstrap.system_call_filter: false
 bootstrap.memory_lock: false

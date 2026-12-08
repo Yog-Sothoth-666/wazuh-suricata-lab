@@ -1,10 +1,10 @@
-# Certificates and private keys
+# Certificates and private keys - never commit these
 certs/
 
-# Extracted defaults (regenerated from image in Group 3)
-# (keep wazuh_manager.conf tracked - it is our config)
+# Note: config/wazuh_manager/wazuh_manager.conf is tracked on purpose.
+# It is our edited manager config, not a throwaway copy.
 
-# Editor / OS noise
+# Files created by editors and the operating system
 .DS_Store
 *.swp
 *~
