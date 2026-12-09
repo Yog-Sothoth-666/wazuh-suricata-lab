@@ -22,7 +22,7 @@ services:
       - API_USERNAME=wazuh-wui
       - API_PASSWORD=MyS3cr37P450r.*-
     networks:
-      lab-net:
+      monitored-net:
         ipv4_address: 172.30.0.11
     volumes:
       - wazuh_api_configuration:/var/ossec/api/configuration
@@ -39,6 +39,7 @@ services:
       - ./certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key
       - ./config/wazuh_manager/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf
       - ./config/wazuh_manager/local_rules.xml:/var/ossec/etc/rules/local_rules.xml
+      - ./config/wazuh_manager/local_internal_options.conf:/var/ossec/etc/local_internal_options.conf
       - suricata-logs:/var/log/suricata:ro
 
   wazuh.indexer:
@@ -54,7 +55,7 @@ services:
         soft: 65536
         hard: 65536
     networks:
-      lab-net:
+      monitored-net:
         ipv4_address: 172.30.0.10
     volumes:
       - wazuh-indexer-data:/var/lib/wazuh-indexer
@@ -80,7 +81,7 @@ services:
       - API_USERNAME=wazuh-wui
       - API_PASSWORD=MyS3cr37P450r.*-
     networks:
-      lab-net:
+      monitored-net:
         ipv4_address: 172.30.0.12
     volumes:
       - ./certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem
@@ -99,41 +100,43 @@ services:
       - NET_ADMIN
       - SYS_NICE
       - NET_RAW
-    # -s adds our lab rules on top of the built-in Emerging Threats rules
-    command: -i br-lab -k none -s /lab-rules/local.rules
+    # -s loads the custom rules in addition to the bundled Emerging Threats rules
+    command: -i br-monitored -k none -s /custom-rules/local.rules
     volumes:
       - suricata-logs:/var/log/suricata
-      - ./config/suricata/local.rules:/lab-rules/local.rules:ro
+      - ./config/suricata/rules/local.rules:/custom-rules/local.rules:ro
     restart: unless-stopped
 
-  victim:
+  target:
     image: alpine:latest
-    container_name: victim
-    hostname: victim
-    command: sh -c "apk add --no-cache openssh && ssh-keygen -A && echo 'root:Password123!' | chpasswd && sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && /usr/sbin/sshd -D -e"
+    container_name: target
+    hostname: target
+    # python3 provides a temporary web server for HTTP tests (python3 -m http.server 80)
+    command: sh -c "apk add --no-cache openssh python3 && ssh-keygen -A && echo 'root:Password123!' | chpasswd && sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && /usr/sbin/sshd -D -e"
     networks:
-      lab-net:
+      monitored-net:
         ipv4_address: 172.30.0.20
     restart: unless-stopped
 
-  attacker:
+  attack-sim:
     image: debian:latest
-    container_name: attacker
-    hostname: attacker
-    command: sh -c "apt-get update && apt-get install -y nmap sshpass openssh-client && tail -f /dev/null"
+    container_name: attack-sim
+    hostname: attack-sim
+    # Test traffic tools: nmap (scans), sshpass/ssh (brute force), ping, dig, curl
+    command: sh -c "apt-get update && apt-get install -y nmap sshpass openssh-client iputils-ping dnsutils curl && tail -f /dev/null"
     networks:
-      lab-net:
+      monitored-net:
         ipv4_address: 172.30.0.30
     restart: unless-stopped
 
 networks:
-  lab-net:
-    name: br-lab
+  monitored-net:
+    name: br-monitored
     driver: bridge
     # "name" above is only Docker's label. This sets the real network interface
-    # name, which Suricata needs to find it (-i br-lab).
+    # name, which Suricata needs to find it (-i br-monitored).
     driver_opts:
-      com.docker.network.bridge.name: br-lab
+      com.docker.network.bridge.name: br-monitored
     ipam:
       config:
         - subnet: 172.30.0.0/24

@@ -1,8 +1,0 @@
-# Lab-specific Suricata rules, loaded on top of the built-in Emerging Threats set.
-# The Wazuh rules in config/wazuh_manager/local_rules.xml look for these SIDs.
-
-# Port scan: one source sends 20+ connection attempts (SYN only) within 10 seconds.
-alert tcp any any -> $HOME_NET any (msg:"LAB TCP SYN scan"; flags:S,12; threshold: type both, track by_src, count 20, seconds 10; classtype:attempted-recon; sid:1000002; rev:1;)
-
-# SSH brute force: one source opens 5+ SSH connections within 60 seconds.
-alert tcp any any -> $HOME_NET 22 (msg:"LAB SSH brute-force attempt"; flags:S,12; threshold: type both, track by_src, count 5, seconds 60; classtype:attempted-admin; sid:1000003; rev:1;)

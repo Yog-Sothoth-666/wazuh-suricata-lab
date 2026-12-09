@@ -1,42 +1,87 @@
 <!--
-  Custom Wazuh rules for the Suricata lab.
+  Custom Wazuh rules for Suricata network alerts.
 
-  How the rules chain together:
-    86601 (built into Wazuh: any Suricata alert)
-      -> 100200 (our catch-all for Suricata alerts)
-           -> 100101 / 100102 / 100103 (more specific attacks)
-  The specific rules hang off 100200 on purpose: Wazuh stops at the first
-  matching child, so if they all hung off 86601, 100200 would win every time.
+  Rule tree:
+    86601  (built in: any Suricata alert read from eve.json)
+      100200  every Suricata alert, re-tagged into the "ids" group
+        100101-100103  attack behaviour (scans, brute force)
+        100111-100115  protocol visibility (POLICY signatures)
+
+  The specific rules hang off 100200, not 86601: Wazuh stops at the first
+  matching child, so if they shared 86601 as parent, 100200 would always win.
+  Each child matches one Suricata SID from config/suricata/rules/local.rules.
+  Levels: attacks 8-10, policy rules 3-5 (from the Suricata priority).
 -->
-<group name="local,suricata,lab,">
+<group name="local,suricata,ids,">
 
-  <!-- Every alert Suricata raises -->
+  <!-- Parent rule: every alert Suricata raises -->
   <rule id="100200" level="5">
     <if_sid>86601</if_sid>
-    <description>Suricata alert: $(alert.signature)</description>
+    <description>Suricata: $(alert.signature)</description>
   </rule>
 
-  <!-- Port scan, raised by our own Suricata rule SID 1000002 -->
+  <!-- ===== Attack behaviour ===== -->
+
+  <!-- SID 1000002: 20+ SYNs from one source in 10 seconds -->
   <rule id="100101" level="8">
     <if_sid>100200</if_sid>
     <field name="alert.signature_id">^1000002$</field>
-    <description>LAB: TCP SYN scan detected by Suricata from $(src_ip)</description>
+    <description>Network port scan detected from $(src_ip)</description>
     <mitre><id>T1046</id></mitre>
   </rule>
 
-  <!-- SSH password guessing, raised by our own Suricata rule SID 1000003 -->
+  <!-- SID 1000003: 5+ SSH connections from one source in 60 seconds -->
   <rule id="100102" level="10">
     <if_sid>100200</if_sid>
     <field name="alert.signature_id">^1000003$</field>
-    <description>LAB: SSH brute-force attempt detected by Suricata from $(src_ip)</description>
+    <description>Possible SSH brute force attack from $(src_ip)</description>
     <mitre><id>T1110</id></mitre>
   </rule>
 
-  <!-- Any scan signature from the Emerging Threats ruleset -->
+  <!-- Any Emerging Threats scan signature -->
   <rule id="100103" level="10">
     <if_sid>100200</if_sid>
     <field name="alert.signature" type="pcre2">^ET SCAN</field>
-    <description>LAB: Emerging Threats scan signature: $(alert.signature)</description>
+    <description>Emerging Threats scan signature: $(alert.signature)</description>
+    <mitre><id>T1046</id></mitre>
+  </rule>
+
+  <!-- ===== Protocol visibility ===== -->
+
+  <!-- SID 1000101: any ICMP packet -->
+  <rule id="100111" level="3">
+    <if_sid>100200</if_sid>
+    <field name="alert.signature_id">^1000101$</field>
+    <description>ICMP traffic from $(src_ip) to $(dest_ip)</description>
+    <mitre><id>T1018</id></mitre>
+  </rule>
+
+  <!-- SID 1000102: UDP packet to port 53 -->
+  <rule id="100112" level="5">
+    <if_sid>100200</if_sid>
+    <field name="alert.signature_id">^1000102$</field>
+    <description>DNS query from $(src_ip) to $(dest_ip)</description>
+  </rule>
+
+  <!-- SID 1000103: TCP SYN to port 80 -->
+  <rule id="100113" level="5">
+    <if_sid>100200</if_sid>
+    <field name="alert.signature_id">^1000103$</field>
+    <description>HTTP connection attempt from $(src_ip) to $(dest_ip)</description>
+  </rule>
+
+  <!-- SID 1000104: TCP SYN to port 443 -->
+  <rule id="100114" level="5">
+    <if_sid>100200</if_sid>
+    <field name="alert.signature_id">^1000104$</field>
+    <description>HTTPS connection attempt from $(src_ip) to $(dest_ip)</description>
+  </rule>
+
+  <!-- SID 1000105: any TCP SYN; Suricata sends at most one per source per minute -->
+  <rule id="100115" level="3">
+    <if_sid>100200</if_sid>
+    <field name="alert.signature_id">^1000105$</field>
+    <description>TCP connection attempt from $(src_ip) to $(dest_ip)</description>
     <mitre><id>T1046</id></mitre>
   </rule>
 
